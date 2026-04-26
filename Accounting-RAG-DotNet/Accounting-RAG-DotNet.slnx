@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AccountingRag.Api/AccountingRag.Api.csproj" />
+    <Project Path="src/AccountingRag.Core/AccountingRag.Core.csproj" />
+    <Project Path="src/AccountingRag.Data/AccountingRag.Data.csproj" />
+    <Project Path="src/AccountingRag.Eval/AccountingRag.Eval.csproj" />
+    <Project Path="src/AccountingRag.Indexer/AccountingRag.Indexer.csproj" />
+    <Project Path="src/AccountingRag.Shared/AccountingRag.Shared.csproj" />
+    <Project Path="src/AccountingRag.Web/AccountingRag.Web.csproj" />
+  </Folder>
+</Solution>

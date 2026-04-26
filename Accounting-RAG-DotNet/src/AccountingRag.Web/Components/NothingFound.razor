@@ -1,0 +1,25 @@
+@using AccountingRag.Web.Services
+
+<div class="flex flex-col gap-2.5 text-muted">
+    <div class="font-semibold text-text text-sm">Nothing found</div>
+    <div class="leading-relaxed">
+        I couldn't match your question against the GAAP standards, XBRL tags,
+        or SEC filings in the corpus. Try rephrasing with a specific ASC code,
+        XBRL tag, company name, or form type.
+    </div>
+    <div class="text-[11px] uppercase tracking-wider mt-0.5">Try one of these</div>
+    <div class="flex flex-wrap gap-1.5">
+        @foreach (var p in CfoPills.NotFoundSuggestions)
+        {
+            <button type="button" title="@p.Prompt"
+                    class="bg-panel-alt text-text border border-border-strong rounded-full px-3 py-1.5 text-xs cursor-pointer hover:bg-accent-dim hover:border-accent transition-colors"
+                    @onclick="() => OnPick.InvokeAsync(p.Prompt)">
+                @p.Label
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<string> OnPick { get; set; }
+}

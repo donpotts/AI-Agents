@@ -1,0 +1,91 @@
+# Production-ish stack: postgres + app + (optional) ollama + (optional) caddy TLS.
+#
+# Default:                docker compose up -d --build
+# With local Ollama:      docker compose --profile gpu up -d --build
+# With Caddy auto-TLS:    docker compose --profile tls up -d --build
+# Both:                   docker compose --profile gpu --profile tls up -d --build
+#
+# At minimum set in .env: POSTGRES_PASSWORD, OLLAMA_BASE_URL (if no `gpu`).
+# For TLS:               DOMAIN, EMAIL.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: accounting-rag-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-accountingrag}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    image: accounting-rag-dotnet:latest
+    container_name: accounting-rag-dotnet
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      POSTGRES_CONNECTION: Host=postgres;Port=5432;Database=${POSTGRES_DB:-accountingrag};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      EMBED_MODEL: ${EMBED_MODEL:-mxbai-embed-large}
+      OLLAMA_FINETUNED_MODEL: ${OLLAMA_FINETUNED_MODEL:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
+      RAG_MAX_QUERY_CHARS: ${RAG_MAX_QUERY_CHARS:-2000}
+
+  # gpu profile — only starts under `docker compose --profile gpu up`.
+  # Requires nvidia-docker runtime + NVIDIA drivers on the host.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    profiles: ["gpu"]
+    expose:
+      - "11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: ["gpu"]
+
+  # tls profile — Caddy fronts the app and provisions a Let's Encrypt cert
+  # for ${DOMAIN} automatically. Don't expose `app` directly when TLS is on.
+  caddy:
+    image: caddy:2-alpine
+    container_name: accounting-rag-caddy
+    restart: unless-stopped
+    profiles: ["tls"]
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env (e.g. rag.example.com)}
+      EMAIL: ${EMAIL:?set EMAIL in .env (for Let's Encrypt)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pg-data:
+  ollama-data:
+  caddy-data:
+  caddy-config:

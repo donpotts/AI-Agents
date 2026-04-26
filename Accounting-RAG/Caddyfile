@@ -1,0 +1,27 @@
+# Caddy auto-provisions TLS via Let's Encrypt. Point your domain's A record at
+# this server's public IP, set DOMAIN + EMAIL in .env, and `docker compose up`.
+{
+    email {$EMAIL}
+}
+
+{$DOMAIN} {
+    encode zstd gzip
+
+    # Disable buffering for the SSE chat stream so tokens reach the client live.
+    reverse_proxy app:8000 {
+        flush_interval -1
+    }
+
+    # Lock down hop-by-hop, send a few sane defaults.
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    }
+
+    log {
+        output stdout
+        format console
+    }
+}

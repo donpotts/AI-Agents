@@ -1,0 +1,51 @@
+@using AccountingRag.Shared
+@using AccountingRag.Web.Services
+
+@{
+    var m = Source.Metadata;
+    var full = Source.Content ?? "";
+    var truncated = full.Length > PreviewChars;
+    var preview = truncated ? full[..PreviewChars] + "…" : full;
+    var shown = _expanded ? full : preview;
+    var tag = XbrlHumanizer.FriendlyTag(m);
+    var extraBits = new[] { m.Form, m.Period, m.FiscalYear?.ToString() }
+        .Where(x => !string.IsNullOrEmpty(x));
+    var extra = string.Join(" · ", extraBits);
+}
+
+<div class="border-t border-dashed border-border-c first:border-t-0 px-1.5 py-2 text-xs scroll-mt-20"
+     id="@($"src-{TurnId}-{Source.N}")">
+    <div class="flex items-baseline flex-wrap gap-1">
+        <span class="text-accent font-semibold">[#@Source.N]</span>
+        <span>@tag</span>
+        <span class="text-muted">· score @Source.Score.ToString("F3") · @full.Length.ToString("N0") chars</span>
+        <a href="@($"#turn-{TurnId}")" class="text-muted hover:text-text ml-1 text-[11px] no-underline"
+           @onclick="ScrollToTurn" @onclick:preventDefault="true">↑ back</a>
+    </div>
+    <div class="text-muted mt-0.5 whitespace-pre-wrap break-words">@shown</div>
+    @if (truncated)
+    {
+        <button type="button" class="text-accent text-[11px] hover:underline mt-1"
+                @onclick="() => _expanded = !_expanded">
+            @(_expanded ? "▾ show less" : "show more ▸")
+        </button>
+    }
+    @if (_expanded && !string.IsNullOrEmpty(extra))
+    {
+        <div class="text-muted text-[11px] italic mt-1">@extra</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SourceDto Source { get; set; } = default!;
+    [Parameter, EditorRequired] public int TurnId { get; set; }
+    [Inject] public Microsoft.JSInterop.IJSRuntime JS { get; set; } = default!;
+
+    private const int PreviewChars = 280;
+    private bool _expanded;
+
+    private async Task ScrollToTurn()
+    {
+        await JS.InvokeVoidAsync("accountingRag.scrollIntoView", $"#turn-{TurnId}", "center");
+    }
+}

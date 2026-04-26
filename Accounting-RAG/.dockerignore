@@ -1,0 +1,32 @@
+# Build context exclusions — keep the image small and avoid leaking secrets.
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.log
+
+# Secrets — pass via docker-compose `env_file` / `environment` instead.
+.env
+.env.local
+.env.*.local
+
+# 722 MB index + 303 MB metadata are mounted as a volume, not baked in.
+index/
+
+# Eval reports are derived; the question set (eval/questions*.jsonl) is kept.
+eval/reports/
+
+# Git, IDE, OS clutter
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Docs aren't needed in the image
+README.md
+*.md

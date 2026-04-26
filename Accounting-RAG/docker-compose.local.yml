@@ -1,0 +1,58 @@
+# Local-only Docker test stack — no TLS, no Caddy, no required env vars.
+#
+# Use this when you want to verify the container build + runtime behavior on
+# your dev box before deploying to a real host. Talks to Ollama running on
+# the host (Docker Desktop on Windows/Mac exposes the host as
+# `host.docker.internal`; Linux needs the `extra_hosts` line below).
+#
+# Run:
+#   docker compose -f docker-compose.local.yml up --build
+#
+# Open:
+#   http://localhost:8000/
+#
+# Stop:
+#   docker compose -f docker-compose.local.yml down
+
+services:
+  app:
+    build: .
+    image: accounting-rag:local
+    container_name: accounting-rag-local
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Container-side Ollama URL is hardcoded — docker compose auto-loads
+      # the project's .env, which sets OLLAMA_BASE_URL=http://localhost:11434
+      # for the host-uvicorn flow. From inside a container `localhost` is the
+      # container itself, so we MUST always use host.docker.internal here.
+      # Edit this line if you want to point at a remote Ollama instead.
+      LLM_PROVIDER: ollama
+      OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b}
+      OLLAMA_FINETUNED_MODEL: ${OLLAMA_FINETUNED_MODEL:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-}
+      # GitHub Models fallback — leave token blank to use the Ollama path.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_MODELS_BASE_URL: ${GITHUB_MODELS_BASE_URL:-https://models.inference.ai.azure.com}
+      GITHUB_MODELS_MODEL: ${GITHUB_MODELS_MODEL:-gpt-4o-mini}
+      # Retrieval + guardrails — defaults match config.py / .env.example.
+      EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-small-en-v1.5}
+      TOP_K: ${TOP_K:-6}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
+      RAG_MAX_QUERY_CHARS: ${RAG_MAX_QUERY_CHARS:-2000}
+      # Auth is OFF for local — no RAG_PASS required. Set it in .env if you
+      # want to test the auth gate too.
+      RAG_USER: ${RAG_USER:-cfo}
+      RAG_PASS: ${RAG_PASS:-}
+    volumes:
+      - ./index:/app/index
+      - hf-cache-local:/root/.cache/huggingface
+    # Linux Docker (not Desktop) needs this so host.docker.internal resolves.
+    # Harmless on Windows/Mac.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  hf-cache-local:

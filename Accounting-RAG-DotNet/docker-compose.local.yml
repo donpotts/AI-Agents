@@ -1,0 +1,58 @@
+# Local-only dev stack: postgres + app, talking to a host-side Ollama.
+#
+# Run:
+#   docker compose -f docker-compose.local.yml up --build
+#
+# Then (from another terminal, with .NET SDK on PATH):
+#   $env:POSTGRES_CONNECTION = "Host=localhost;Port=5432;Database=accountingrag;Username=postgres;Password=postgres"
+#   dotnet run --project src/AccountingRag.Indexer -- --limit 1000
+#
+# Open: http://localhost:8080/  (API + WASM)
+
+services:
+  postgres:
+    # ankane/pgvector ships pgvector pre-installed against pg17.
+    image: pgvector/pgvector:pg17
+    container_name: accounting-rag-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: accountingrag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    image: accounting-rag-dotnet:local
+    container_name: accounting-rag-dotnet-local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Talks to the postgres container on the compose network.
+      POSTGRES_CONNECTION: Host=postgres;Port=5432;Database=accountingrag;Username=postgres;Password=postgres
+      # Use the host's Ollama install. Linux Docker (not Desktop) needs the
+      # extra_hosts entry below; Windows/Mac Docker Desktop resolves it natively.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      EMBED_MODEL: ${EMBED_MODEL:-mxbai-embed-large}
+      OLLAMA_FINETUNED_MODEL: ${OLLAMA_FINETUNED_MODEL:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
+      RAG_MAX_QUERY_CHARS: ${RAG_MAX_QUERY_CHARS:-2000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  pg-data:

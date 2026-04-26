@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Accounting-RAG — Chat with the ASC dataset</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<!-- Set the theme attribute BEFORE first paint to avoid a flash of wrong colors. -->
+<script>
+  (function() {
+    try {
+      var saved = localStorage.getItem('accountingRagTheme') || 'system';
+      document.documentElement.setAttribute('data-theme', saved);
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'system');
+    }
+  })();
+</script>
+<style>
+  /* Theme variables — dark is the default (also explicit data-theme="dark");
+     light is data-theme="light"; data-theme="system" follows the OS via the
+     prefers-color-scheme media query below. */
+  :root,
+  :root[data-theme="dark"] {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-alt: #1d222c;
+    --border: #232834;
+    --border-strong: #2a3140;
+    --text: #e6e9ef;
+    --muted: #8b94a7;
+    --accent: #6aa3ff;
+    --accent-fg: #0b1220;
+    --accent-dim: #2a3a58;
+    --user: #2a6dff;
+    --user-fg: #ffffff;
+    --bot: #2a3a52;
+    --pill: #233047;
+    --flash: #3a5b95;
+    --shadow: 0 4px 16px rgba(0,0,0,0.45);
+    --cite: #b7d1ff;
+  }
+  :root[data-theme="light"] {
+    --bg: #f5f7fb;
+    --panel: #ffffff;
+    --panel-alt: #eef1f7;
+    --border: #d8dde7;
+    --border-strong: #b8c1d3;
+    --text: #1a1d24;
+    --muted: #5b6478;
+    --accent: #2563eb;
+    --accent-fg: #ffffff;
+    --accent-dim: #d6e2ff;
+    --user: #2563eb;
+    --user-fg: #ffffff;
+    --bot: #e7ecf6;
+    --pill: #e6ebf4;
+    --flash: #c8d6f3;
+    --shadow: 0 4px 16px rgba(15,30,60,0.10);
+    --cite: #1d4ed8;
+  }
+  @media (prefers-color-scheme: light) {
+    :root[data-theme="system"] {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --panel-alt: #eef1f7;
+      --border: #d8dde7;
+      --border-strong: #b8c1d3;
+      --text: #1a1d24;
+      --muted: #5b6478;
+      --accent: #2563eb;
+      --accent-fg: #ffffff;
+      --accent-dim: #d6e2ff;
+      --user: #2563eb;
+      --user-fg: #ffffff;
+      --bot: #e7ecf6;
+      --pill: #e6ebf4;
+      --flash: #c8d6f3;
+      --shadow: 0 4px 16px rgba(15,30,60,0.10);
+      --cite: #1d4ed8;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, Segoe UI, Roboto, sans-serif;
+    scroll-behavior: smooth; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 24px 16px 160px; }
+  header { display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+    gap: 12px; flex-wrap: wrap; }
+  header .title h1 { font-size: 18px; margin: 0; }
+  header .title .sub { color: var(--muted); font-size: 12px; }
+  header .controls { display: flex; gap: 8px; align-items: center; }
+  select { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 6px 10px; font: inherit; min-width: 220px; }
+  .pill { background: var(--pill); color: var(--muted); border-radius: 999px;
+    padding: 2px 10px; font-size: 11px; }
+  .turn { margin: 16px 0; }
+  .bubble { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap;
+    word-wrap: break-word; }
+  .you   .bubble { background: var(--user); color: var(--user-fg); margin-left: 20%; }
+  .bot   .bubble { background: var(--bot); color: var(--text); margin-right: 20%; }
+  .role { font-size: 11px; color: var(--muted); margin: 4px 10px; display: flex;
+    justify-content: space-between; gap: 8px; }
+  .you .role { flex-direction: row-reverse; }
+
+  /* Citation links inside bot bubbles */
+  .bubble a.cite {
+    color: var(--cite); text-decoration: underline dotted; cursor: pointer;
+    font-weight: 600;
+  }
+  .bubble a.cite:hover { color: var(--text); text-decoration: underline solid; }
+
+  .sources { margin: 8px 20% 0 0; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; }
+  .sources h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .5px; }
+  .src { border-top: 1px dashed var(--border); padding: 8px 6px; font-size: 12px;
+    border-radius: 6px; transition: background .25s ease; scroll-margin-top: 80px; }
+  .src:first-of-type { border-top: 0; }
+  .src .tag { color: var(--accent); font-weight: 600; }
+  .src .snippet { color: var(--muted); margin-top: 2px; white-space: pre-wrap;
+    word-wrap: break-word; }
+  .src.flash { background: var(--flash); }
+  .src .backlink { color: var(--muted); text-decoration: none; margin-left: 6px;
+    font-size: 11px; }
+  .src .backlink:hover { color: var(--text); }
+  .src .expand { color: var(--accent); cursor: pointer; font-size: 11px;
+    margin-left: 4px; user-select: none; }
+  .src .expand:hover { text-decoration: underline; }
+  .src .meta-extra { color: var(--muted); font-size: 11px; margin-top: 4px;
+    font-style: italic; }
+
+  form { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel);
+    border-top: 1px solid var(--border); padding: 12px; }
+  form .inner { max-width: 920px; margin: 0 auto; display: flex; gap: 8px; }
+  textarea { flex: 1; background: var(--panel-alt); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 10px; resize: none; font: inherit; min-height: 40px; }
+  button { background: var(--accent); border: 0; color: var(--accent-fg); font-weight: 600;
+    padding: 0 18px; border-radius: 8px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border-strong); }
+
+  /* Theme switch (light / dark / system) */
+  .theme-switch { display: inline-flex; border: 1px solid var(--border-strong);
+    border-radius: 8px; overflow: hidden; }
+  .theme-switch button { background: var(--panel-alt); color: var(--muted);
+    border: 0; border-radius: 0; padding: 6px 10px;
+    font: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+    min-width: 32px; }
+  .theme-switch button + button { border-left: 1px solid var(--border-strong); }
+  .theme-switch button:hover { color: var(--text); }
+  .theme-switch button.active { background: var(--accent-dim); color: var(--text); }
+
+  /* Status / typing indicator shown while the bot is thinking */
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted);
+    font-style: italic; }
+  .status .dots { display: inline-flex; gap: 3px; }
+  .status .dots span { width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); opacity: 0.4;
+    animation: dot 1.2s infinite ease-in-out; }
+  .status .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .status .dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dot {
+    0%, 60%, 100% { opacity: 0.4; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-3px); }
+  }
+  .status .elapsed { color: var(--muted); font-size: 11px; font-style: normal;
+    opacity: 0.7; }
+
+  /* "Nothing found" panel rendered when a query has no answer in the corpus */
+  .nothing-found { display: flex; flex-direction: column; gap: 10px;
+    color: var(--muted); }
+  .nothing-found .nf-title { font-weight: 600; color: var(--text);
+    font-size: 14px; }
+  .nothing-found .nf-body { line-height: 1.5; }
+  .nothing-found .nf-suggest-label { font-size: 11px; text-transform: uppercase;
+    letter-spacing: .5px; color: var(--muted); margin-top: 2px; }
+  .nothing-found .nf-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* CFO question-template pills */
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px;
+    padding: 10px 12px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; }
+  .pills .pills-label { width: 100%; color: var(--muted); font-size: 11px;
+    text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+  .pill-btn { background: var(--panel-alt); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 999px;
+    padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease,
+                transform .05s ease; }
+  .pill-btn:hover { background: var(--accent-dim); border-color: var(--accent);
+    color: var(--text); }
+  .pill-btn:active { transform: scale(0.97); }
+
+  /* Floating scroll-to-top button */
+  #totop { position: fixed; right: 20px; bottom: 92px; z-index: 5;
+    background: var(--panel-alt); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 999px;
+    padding: 8px 14px; font: inherit; font-size: 12px; cursor: pointer;
+    box-shadow: var(--shadow);
+    opacity: 0; pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity .2s ease, transform .2s ease, background .2s ease; }
+  #totop.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  #totop:hover { background: var(--accent-dim); border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <header>
+    <div class="title">
+      <h1>Accounting-RAG</h1>
+      <div class="sub">Chat with the GAAP &amp; SEC Compliance dataset (470,151 docs)</div>
+    </div>
+    <div class="controls">
+      <select id="model" title="Generation model"></select>
+      <div class="theme-switch" role="group" aria-label="Theme">
+        <button type="button" data-theme-set="light" title="Light theme">☀</button>
+        <button type="button" data-theme-set="dark"  title="Dark theme">☾</button>
+        <button type="button" data-theme-set="system" title="Match system theme">⌂</button>
+      </div>
+      <button class="ghost" type="button" id="clear">Clear</button>
+    </div>
+  </header>
+  <div id="pills" class="pills" aria-label="Common CFO questions"></div>
+  <div id="log"></div>
+</div>
+
+<button id="totop" type="button" title="Scroll to top">↑ Top</button>
+
+<form id="f">
+  <div class="inner">
+    <textarea id="q" rows="1" placeholder="Ask about ASC standards, XBRL tags, SEC filings…"></textarea>
+    <button id="send" type="submit">Send</button>
+  </div>
+</form>
+
+<script>
+const log = document.getElementById('log');
+const form = document.getElementById('f');
+const qEl = document.getElementById('q');
+const sendBtn = document.getElementById('send');
+const modelSel = document.getElementById('model');
+const clearBtn = document.getElementById('clear');
+
+let MODELS = [];
+let currentModel = null;
+let turnCounter = 0;
+let history = []; // [{role:'user'|'assistant', content:string}, ...]
+// Map<turnId, Set<number>> — which citation numbers actually have a source
+// for a given turn. Used to avoid rendering dead [#N] anchors.
+const sourceNumsByTurn = new Map();
+// Map<turnId, Array<sourcePayload>> — full retrieval results held in memory
+// during streaming. Filtered down to *cited* sources once the answer is
+// complete, then handed to addSources to render.
+const allSourcesByTurn = new Map();
+
+async function loadModels() {
+  const r = await fetch('/models');
+  const data = await r.json();
+  MODELS = data.models;
+  modelSel.innerHTML = '';
+  for (const m of MODELS) {
+    const opt = document.createElement('option');
+    opt.value = m.key;
+    opt.textContent = `${m.label}  ·  k=${m.top_k}`;
+    opt.title = m.description;
+    if (m.key === data.default) opt.selected = true;
+    modelSel.appendChild(opt);
+  }
+  currentModel = modelSel.value;
+}
+
+function resetConversation() {
+  history = [];
+  log.innerHTML = '';
+  sourceNumsByTurn.clear();
+  allSourcesByTurn.clear();
+}
+
+modelSel.addEventListener('change', () => {
+  const next = modelSel.value;
+  if (next !== currentModel) {
+    currentModel = next;
+    resetConversation();
+    addSysNote(`Switched to ${currentModel}. Conversation reset.`);
+  }
+});
+
+clearBtn.addEventListener('click', resetConversation);
+
+function addSysNote(text) {
+  const d = document.createElement('div');
+  d.className = 'turn';
+  d.innerHTML = `<div class="role" style="text-align:center; justify-content:center;">
+      <span class="pill">${escapeHtml(text)}</span></div>`;
+  log.appendChild(d);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function addTurn(role, text, modelKey) {
+  const turnId = ++turnCounter;
+  const d = document.createElement('div');
+  d.className = `turn ${role}`;
+  d.dataset.turnId = turnId;
+  const roleLabel = role === 'you' ? 'you' : (modelKey ? `bot · ${modelKey}` : 'bot');
+  d.innerHTML = `<div class="role"><span>${escapeHtml(roleLabel)}</span></div>
+                 <div class="bubble"></div>`;
+  d.querySelector('.bubble').textContent = text;
+  log.appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+  return { bubble: d.querySelector('.bubble'), turnId };
+}
+
+// During streaming we want the *bottom of the bubble* visible — not the
+// bottom of the document, which would put the sources block (rendered below
+// the bubble) in view and hide the actively-streaming answer.
+function keepBubbleVisible(bubble) {
+  const formH = (document.querySelector('form') || {}).offsetHeight || 80;
+  const bottomPad = 24;
+  const desired = window.innerHeight - formH - bottomPad;
+  const rect = bubble.getBoundingClientRect();
+  if (rect.bottom > desired) {
+    window.scrollBy({top: rect.bottom - desired, behavior: 'auto'});
+  }
+}
+
+const PREVIEW_CHARS = 280;
+const CITATION_RE = /\[#(\d+)\]/g;
+
+// Find the set of source numbers actually cited by the model in its answer.
+function citedNumbersIn(text) {
+  const out = new Set();
+  if (!text) return out;
+  let m;
+  while ((m = CITATION_RE.exec(text)) !== null) out.add(Number(m[1]));
+  return out;
+}
+
+// Called once after streaming completes — filters the recorded retrieval
+// results down to those actually cited and renders them.
+function finalizeSources(turnId, bubble, answerText) {
+  const all = allSourcesByTurn.get(turnId) || [];
+  const cited = citedNumbersIn(answerText);
+  const filtered = all.filter(s => cited.has(s.n));
+  addSources(turnId, bubble, filtered);
+}
+
+// Refusal markers (kept in lockstep with src/guardrails.py::REFUSAL_MARKERS).
+const REFUSAL_MARKERS = [
+  'not in the provided sources',
+  'not in the provided context',
+  'do not contain',
+  'does not contain',
+  'cannot answer',
+  "can't answer",
+  'unable to answer',
+  'no information',
+  'not found in the context',
+  'not available in the',
+  'out of scope',
+  'question does not appear in the provided sources',
+  'cannot answer that',
+  'i cannot find',
+];
+function looksLikeRefusal(text) {
+  if (!text) return true;
+  const low = text.toLowerCase();
+  return REFUSAL_MARKERS.some(m => low.includes(m));
+}
+
+// Curated suggestions shown when nothing matches — pulls from CFO_PILLS so
+// the user can immediately try a query the corpus is known to answer.
+const NOT_FOUND_SUGGEST_LABELS = [
+  'ASC 606 · 5 steps',
+  'XBRL · revenue tag',
+  'Comp · Skechers D&A',
+  'Audit-committee summary',
+];
+
+function renderNothingFound(bubble) {
+  const suggest = NOT_FOUND_SUGGEST_LABELS
+    .map(lab => CFO_PILLS.find(p => p.label === lab))
+    .filter(Boolean);
+  bubble.innerHTML = `
+    <div class="nothing-found">
+      <div class="nf-title">Nothing found</div>
+      <div class="nf-body">I couldn't match your question against the GAAP standards, XBRL tags, or SEC filings in the corpus. Try rephrasing with a specific ASC code, XBRL tag, company name, or form type.</div>
+      <div class="nf-suggest-label">Try one of these</div>
+      <div class="nf-pills"></div>
+    </div>`;
+  const pillsContainer = bubble.querySelector('.nf-pills');
+  suggest.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill-btn';
+    b.textContent = p.label;
+    b.title = p.prompt;
+    b.addEventListener('click', () => {
+      qEl.value = p.prompt;
+      qEl.focus();
+      qEl.style.height = 'auto';
+      qEl.style.height = Math.min(qEl.scrollHeight, 200) + 'px';
+      qEl.scrollIntoView({behavior: 'smooth', block: 'center'});
+    });
+    pillsContainer.appendChild(b);
+  });
+}
+
+// Source-type labels (replace SCREAMING_SNAKE corpus values with friendly text).
+const SOURCE_LABELS = {
+  XBRL: 'XBRL Tag',
+  SEC_FILING: 'SEC Filing',
+  GAAP_STANDARD: 'GAAP Standard',
+};
+
+// Connector words kept lowercase in title case (except as the first word).
+const SMALL_WORDS = new Set([
+  'and','or','of','to','for','in','on','at','by','the','a','an',
+  'with','from','as','but','nor','if','vs',
+]);
+
+// Humanize a CamelCase identifier — handles acronym runs cleanly.
+//   "DeferredRevenueRecognition"      -> "Deferred Revenue Recognition"
+//   "DepreciationAndAmortization"     -> "Depreciation and Amortization"
+//   "APICShareBasedPaymentArrangement" -> "APIC Share Based Payment Arrangement"
+//   "PaymentsToAcquireInvestments"    -> "Payments to Acquire Investments"
+function humanizeCamel(s) {
+  if (!s) return s;
+  const split = s
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2');
+  return split.split(' ').map((w, i) => {
+    if (i === 0) return w;                          // never lowercase the first word
+    if (SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
+    return w;
+  }).join(' ');
+}
+
+// Match `prefix:CamelCaseName` — common XBRL namespaces include us-gaap, dei,
+// srt, ifrs-full. We require at least one capital letter in the local name to
+// avoid false positives like "http://example.com:Path".
+const XBRL_TAG_RE = /\b([a-z]+(?:-[a-z]+)?):([A-Z][A-Za-z0-9]*)\b/g;
+
+// Replace XBRL tags in free-form prose with a humanized form, keeping the
+// raw tag in parens so a controller can still grep for it.
+function humanizeXbrlTagsInText(text) {
+  return text.replace(XBRL_TAG_RE, (match, ns, name) => {
+    const human = humanizeCamel(name);
+    if (human === name) return match;               // already human-readable
+    return `${human} (${ns}:${name})`;
+  });
+}
+
+// Streaming-safe variant: humanize everything up to the last whitespace, but
+// leave the trailing partial word raw — the next delta might still be
+// extending it (e.g. "us-gaap:Reven" → "ueFromContracts..."). Once we see
+// whitespace after the tag, the next call humanizes the whole thing.
+function safeHumanize(text) {
+  if (!text) return text;
+  // Search backward for the last whitespace character. If none, the entire
+  // buffer is one growing token — render raw and wait.
+  const m = text.match(/\s[^\s]*$/);
+  if (!m) return text;
+  const split = m.index + 1;
+  return humanizeXbrlTagsInText(text.slice(0, split)) + text.slice(split);
+}
+
+// Strip an XBRL namespace prefix and humanize the local name.
+//   "us-gaap:DeferredRevenueRecognition" -> {ns: "us-gaap", name: "Deferred Revenue Recognition"}
+function parseXbrlCode(code) {
+  if (!code) return {ns: '', name: ''};
+  const idx = code.indexOf(':');
+  if (idx < 0) return {ns: '', name: humanizeCamel(code)};
+  return {ns: code.slice(0, idx), name: humanizeCamel(code.slice(idx + 1))};
+}
+
+// Build a user-friendly tag for a source row, given its metadata.
+function friendlyTag(m) {
+  m = m || {};
+  const sourceLabel = SOURCE_LABELS[m.source] || m.source || 'Source';
+
+  if (m.source === 'XBRL' || (m.code && m.code.includes(':'))) {
+    const {ns, name} = parseXbrlCode(m.code || '');
+    const parts = [sourceLabel];
+    if (name) parts.push(name);
+    if (ns) parts.push(`(${ns})`);
+    return parts.join(' · ');
+  }
+
+  if (m.source === 'GAAP_STANDARD' || m.type === 'standard') {
+    // Title is already human-readable e.g. "ASC 606: Revenue from Contracts with Customers"
+    const main = m.title || m.code || 'Standard';
+    return `${sourceLabel} · ${main}`;
+  }
+
+  if (m.source === 'SEC_FILING' || m.type === 'financial_data') {
+    const {name} = parseXbrlCode(m.code || '');
+    const bits = [sourceLabel];
+    if (m.company) bits.push(m.company);
+    if (m.date) bits.push(m.date);
+    if (name) bits.push(name);
+    return bits.join(' · ');
+  }
+
+  // Unknown source type — fall back to the original concatenation
+  const fallback = [sourceLabel, m.code || m.title, m.company, m.date].filter(Boolean);
+  return fallback.join(' · ');
+}
+
+function addSources(turnId, bubble, sources) {
+  bubble.parentElement.id = `turn-${turnId}`;
+  if (!sources || !sources.length) {
+    sourceNumsByTurn.set(turnId, new Set());
+    return;
+  }
+  const nums = new Set();
+  const wrap = document.createElement('div');
+  wrap.className = 'sources';
+  wrap.dataset.turnId = turnId;
+  wrap.innerHTML = '<h4>Sources</h4>';
+  sources.forEach(s => {
+    nums.add(s.n);
+    const m = s.metadata || {};
+    const tag = friendlyTag(m);
+    const full = s.content || '';
+    const truncated = full.length > PREVIEW_CHARS;
+
+    // Extra metadata fields worth surfacing on expand. We deliberately omit
+    // `m.type` ("tag" / "financial_data" etc.) — it's redundant with the
+    // already-displayed source label and looked like a stray word on its own.
+    const extraBits = [m.form, m.period, m.fiscal_year].filter(Boolean);
+    const extra = extraBits.length ? extraBits.join(' · ') : '';
+
+    const row = document.createElement('div');
+    row.className = 'src';
+    row.id = `src-${turnId}-${s.n}`;
+    row.innerHTML = `
+      <div>
+        <span class="tag">[#${s.n}]</span>
+        ${escapeHtml(tag)}
+        <span style="color:var(--muted)">· score ${s.score.toFixed(3)}
+          · ${full.length.toLocaleString()} chars</span>
+        <a class="backlink" href="#turn-${turnId}" data-turn="${turnId}">↑ back</a>
+      </div>
+      <div class="snippet"></div>
+      ${truncated ? '<span class="expand" data-expanded="0">show more ▸</span>' : ''}
+      ${extra ? `<div class="meta-extra" hidden>${escapeHtml(extra)}</div>` : ''}`;
+
+    const snippet = row.querySelector('.snippet');
+    snippet.textContent = truncated ? full.slice(0, PREVIEW_CHARS) + '…' : full;
+
+    const expand = row.querySelector('.expand');
+    const metaExtra = row.querySelector('.meta-extra');
+    if (expand) {
+      expand.addEventListener('click', () => {
+        const isExpanded = expand.dataset.expanded === '1';
+        if (isExpanded) {
+          snippet.textContent = full.slice(0, PREVIEW_CHARS) + '…';
+          expand.textContent = 'show more ▸';
+          expand.dataset.expanded = '0';
+          if (metaExtra) metaExtra.hidden = true;
+        } else {
+          snippet.textContent = full;
+          expand.textContent = '▾ show less';
+          expand.dataset.expanded = '1';
+          if (metaExtra) metaExtra.hidden = false;
+        }
+      });
+    }
+    wrap.appendChild(row);
+  });
+  sourceNumsByTurn.set(turnId, nums);
+  bubble.parentElement.appendChild(wrap);
+}
+
+function linkifyCitations(bubble, turnId) {
+  // Convert plain-text [#N] into clickable anchors pointing at src-{turnId}-N.
+  // Text is already humanized by the streaming/done path — running the
+  // humanizer again here would double-process the `(us-gaap:Foo)` parens.
+  // Only link numbers that actually have a matching source — otherwise a
+  // hallucinated [#99] would render as a dead anchor.
+  const nums = sourceNumsByTurn.get(turnId) || new Set();
+  const raw = bubble.textContent;
+  const escaped = escapeHtml(raw);
+  const linked = escaped.replace(/\[#(\d+)\]/g, (m, n) => {
+    if (!nums.has(Number(n))) return m;
+    return `<a class="cite" href="#src-${turnId}-${n}" data-turn="${turnId}" data-n="${n}">${m}</a>`;
+  });
+  bubble.innerHTML = linked;
+}
+
+function flashSource(el) {
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1400);
+}
+
+// Delegated click handler: citations + back-links
+document.addEventListener('click', (e) => {
+  const cite = e.target.closest('a.cite');
+  const back = e.target.closest('a.backlink');
+  if (cite) {
+    e.preventDefault();
+    const target = document.querySelector(cite.getAttribute('href'));
+    if (target) {
+      target.scrollIntoView({behavior: 'smooth', block: 'center'});
+      flashSource(target);
+    }
+    return;
+  }
+  if (back) {
+    e.preventDefault();
+    const target = document.querySelector(back.getAttribute('href'));
+    if (target) target.scrollIntoView({behavior: 'smooth', block: 'center'});
+  }
+});
+
+function showStatus(bubble, label) {
+  bubble.innerHTML = `<span class="status"><span class="dots"><span></span><span></span><span></span></span><span class="label">${escapeHtml(label)}</span> <span class="elapsed">0s</span></span>`;
+  const elapsedEl = bubble.querySelector('.elapsed');
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    if (!bubble.querySelector('.elapsed')) { clearInterval(timer); return; }
+    elapsedEl.textContent = Math.floor((Date.now() - t0) / 1000) + 's';
+  }, 250);
+  return () => clearInterval(timer);
+}
+
+function updateStatus(bubble, label) {
+  const labelEl = bubble.querySelector('.status .label');
+  if (labelEl) labelEl.textContent = label;
+}
+
+async function ask(query) {
+  addTurn('you', query);
+  const { bubble, turnId } = addTurn('bot', '', currentModel);
+  sendBtn.disabled = true;
+  let answerText = '';
+  let gotAnswer = false;
+  const stopTimer = showStatus(bubble, 'contacting retriever…');
+
+  try {
+    const resp = await fetch('/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({query, model: currentModel, history})
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    updateStatus(bubble, 'retrieving passages…');
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let done = false;
+
+    while (!done) {
+      const {value, done: readerDone} = await reader.read();
+      if (readerDone) break;
+      buf += decoder.decode(value, {stream: true});
+      const parts = buf.split('\n\n');
+      buf = parts.pop();
+      for (const p of parts) {
+        if (!p.startsWith('data:')) continue;
+        const payload = JSON.parse(p.slice(5).trim());
+        if (payload.type === 'sources') {
+          // Record retrieval results in memory; defer rendering until after
+          // the answer streams in, then show only the sources the model
+          // actually cited via [#N].
+          allSourcesByTurn.set(turnId, payload.sources || []);
+          updateStatus(bubble, payload.sources && payload.sources.length
+            ? `generating answer (${currentModel})…`
+            : 'checking guardrails…');
+        } else if (payload.type === 'delta') {
+          if (!gotAnswer) {
+            stopTimer();
+            bubble.textContent = '';  // clear status indicator on first token
+          }
+          answerText += payload.text;
+          gotAnswer = true;
+          // Render with streaming-safe humanization (trailing partial word
+          // stays raw until whitespace lands after it).
+          bubble.textContent = safeHumanize(answerText);
+          keepBubbleVisible(bubble);
+        } else if (payload.type === 'done') {
+          done = true;
+        }
+      }
+    }
+    stopTimer();
+
+    // Decide if this turn is a "nothing found" case: no answer at all, OR a
+    // refusal-shaped answer with no citations to back it up.
+    const cited = citedNumbersIn(answerText);
+    const noContent = !gotAnswer;
+    const isRefusal = gotAnswer && cited.size === 0 && looksLikeRefusal(answerText);
+
+    if (noContent || isRefusal) {
+      // Skip the verbose explanation and the (empty) sources block — show a
+      // clean "nothing found" panel with clickable suggestions instead.
+      renderNothingFound(bubble);
+      sourceNumsByTurn.set(turnId, new Set());
+      bubble.parentElement.id = `turn-${turnId}`;
+    } else {
+      bubble.textContent = humanizeXbrlTagsInText(answerText);
+      // Now render only the sources the model actually cited.
+      finalizeSources(turnId, bubble, answerText);
+      linkifyCitations(bubble, turnId);
+    }
+
+    if (gotAnswer && !isRefusal) {
+      history.push({role: 'user', content: query});
+      history.push({role: 'assistant', content: answerText});
+    }
+  } catch (e) {
+    stopTimer();
+    bubble.textContent = '[error] ' + e.message;
+  } finally {
+    sendBtn.disabled = false;
+    qEl.focus();
+  }
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = qEl.value.trim();
+  if (!q) return;
+  qEl.value = '';
+  ask(q);
+});
+qEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+// Theme switch — light / dark / system. The early script in <head> already
+// applied the saved preference; this handles clicks + active-state highlight.
+const THEME_KEY = 'accountingRagTheme';
+function applyTheme(t) {
+  if (!['light','dark','system'].includes(t)) t = 'system';
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('.theme-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.themeSet === t);
+  });
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+}
+function initTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'system';
+  applyTheme(current);
+  document.querySelectorAll('.theme-switch button').forEach(b => {
+    b.addEventListener('click', () => applyTheme(b.dataset.themeSet));
+  });
+}
+initTheme();
+
+// Common CFO question templates — click to populate the textarea, edit if
+// needed (swap year/company), then press Enter or Send.
+const CFO_PILLS = [
+  {label: "ASC 606 · 5 steps",
+   prompt: "I'm drafting the revenue-recognition footnote for our FY2025 10-K. Walk me through ASC 606's five steps with the exact order and name of each step."},
+  {label: "ASC 842 · lease on B/S",
+   prompt: "For our FY2025 lease footnote: under ASC 842, what does a lessee recognize on the balance sheet, and how is a lease classified as operating vs. finance?"},
+  {label: "ASC 326 · CECL",
+   prompt: "Our bank subsidiary needs a CECL disclosure for Q1 2026. What does ASC 326 require for estimating credit losses?"},
+  {label: "ASC 740 · deferred tax",
+   prompt: "For the FY2025 tax footnote, explain how ASC 740 treats deferred tax assets and liabilities, including the valuation allowance concept."},
+  {label: "ASC 805 · acquisition",
+   prompt: "We closed a tuck-in acquisition in Q4 2025. Under ASC 805, what are the acquisition-method steps I need to walk through with my auditors?"},
+  {label: "XBRL · revenue tag",
+   prompt: "Our XBRL tagger flagged us-gaap:RevenueFromContractsWithCustomers. What does that tag represent and is it the right element for our top-line revenue?"},
+  {label: "Comp · Skechers D&A",
+   prompt: "Pull up Skechers' reported depreciation and amortization figures from their 10-Q filings in the corpus."},
+  {label: "Audit-committee summary",
+   prompt: "In one sentence for the audit committee deck, what is the core principle of ASC 606? Then list the three most common implementation pitfalls."},
+];
+
+function renderPills() {
+  const wrap = document.getElementById('pills');
+  wrap.innerHTML = '<div class="pills-label">Common CFO questions — click to populate</div>';
+  CFO_PILLS.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill-btn';
+    b.textContent = p.label;
+    b.title = p.prompt;
+    b.addEventListener('click', () => {
+      qEl.value = p.prompt;
+      qEl.focus();
+      // Stretch the textarea if the prompt is long
+      qEl.style.height = 'auto';
+      qEl.style.height = Math.min(qEl.scrollHeight, 200) + 'px';
+      qEl.scrollIntoView({behavior: 'smooth', block: 'center'});
+    });
+    wrap.appendChild(b);
+  });
+}
+renderPills();
+
+// Scroll-to-top button: visible after the user scrolls down past 300px.
+const toTopBtn = document.getElementById('totop');
+const SHOW_THRESHOLD = 300;
+function updateToTopVisibility() {
+  if (window.scrollY > SHOW_THRESHOLD) toTopBtn.classList.add('show');
+  else toTopBtn.classList.remove('show');
+}
+window.addEventListener('scroll', updateToTopVisibility, {passive: true});
+toTopBtn.addEventListener('click', () => {
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
+
+loadModels();
+</script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+@using AccountingRag.Shared
+@using AccountingRag.Web.Components
+@using AccountingRag.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Text.RegularExpressions
+@inject ChatStreamClient ChatClient
+@inject ModelClient ModelsClient
+@inject CookieAuthStateProvider Auth
+@inject NavigationManager Nav
+@inject Microsoft.JSInterop.IJSRuntime JS
+
+<div class="max-w-[920px] mx-auto px-4 pt-6 pb-40">
+
+    <!-- Header -->
+    <header class="flex justify-between items-center gap-3 flex-wrap py-2 mb-3 border-b border-border-c">
+        <div>
+            <h1 class="text-lg font-semibold m-0">Accounting-RAG</h1>
+            <div class="text-xs text-muted">CFO assistant · GAAP standards, XBRL tags, SEC filings</div>
+        </div>
+        <div class="flex items-center gap-2">
+            <select @bind="_currentModel" @bind:after="OnModelChanged"
+                    class="bg-panel-alt text-text border border-border-strong rounded-lg px-2.5 py-1.5 text-sm">
+                @foreach (var m in _models)
+                {
+                    <option value="@m.Key">@m.Label · k=@m.TopK</option>
+                }
+            </select>
+            <ThemeSwitch />
+            <button type="button"
+                    class="bg-transparent text-muted border border-border-strong rounded-lg px-3 py-1.5 text-sm hover:text-text"
+                    @onclick="ResetConversation">
+                Clear
+            </button>
+            <AuthorizeView>
+                <Authorized>
+                    <span class="text-xs text-muted hidden md:inline">@context.User.Identity?.Name</span>
+                    <button type="button"
+                            class="bg-transparent text-muted border border-border-strong rounded-lg px-3 py-1.5 text-sm hover:text-text"
+                            @onclick="DoLogout">Sign out</button>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </header>
+
+    <!-- Suggestion pills -->
+    <div class="flex flex-wrap gap-1.5 my-1 mb-3.5 px-3 py-2.5 bg-panel border border-border-c rounded-xl">
+        <div class="w-full text-muted text-[11px] uppercase tracking-wider mb-1">
+            Common CFO questions — click to populate
+        </div>
+        @foreach (var p in CfoPills.All)
+        {
+            <button type="button" title="@p.Prompt"
+                    class="bg-panel-alt text-text border border-border-strong rounded-full px-3 py-1.5 text-xs cursor-pointer hover:bg-accent-dim hover:border-accent transition-colors"
+                    @onclick="() => UseSuggestion(p.Prompt)">
+                @p.Label
+            </button>
+        }
+    </div>
+
+    <!-- Conversation log -->
+    <div id="log">
+        @foreach (var t in _turns)
+        {
+            <div id="@($"turn-{t.Id}")" class="my-4 @(t.Role == "you" ? "text-right" : "")">
+                <div class="text-[11px] text-muted mx-2.5 mb-1">
+                    @(t.Role == "you" ? "you" : $"bot · {t.ModelKey}")
+                </div>
+                <div class="@BubbleClasses(t)">
+                    @if (t.IsRefusal)
+                    {
+                        <NothingFound OnPick="UseSuggestion" />
+                    }
+                    else if (!string.IsNullOrEmpty(t.StatusLabel) && t.RenderedText.Length == 0)
+                    {
+                        <span class="inline-flex items-center gap-2 text-muted italic">
+                            <span class="inline-flex gap-1">
+                                <span class="dot-pulse"></span><span class="dot-pulse"></span><span class="dot-pulse"></span>
+                            </span>
+                            <span>@t.StatusLabel</span>
+                            <span class="text-[11px] text-muted not-italic opacity-70">@($"{t.ElapsedSeconds}s")</span>
+                        </span>
+                    }
+                    else
+                    {
+                        @((MarkupString)RenderText(t))
+                    }
+                </div>
+                @if (t.Role == "bot" && t.CitedSources.Count > 0 && !t.IsRefusal)
+                {
+                    <div class="mt-2 mr-[20%] bg-panel border border-border-c rounded-xl px-3 py-2.5">
+                        <h4 class="m-0 mb-1.5 text-[11px] text-muted uppercase tracking-wider">
+                            Sources
+                        </h4>
+                        @foreach (var s in t.CitedSources)
+                        {
+                            <SourceCard Source="s" TurnId="t.Id" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Input -->
+<form id="chatform" class="fixed bottom-0 inset-x-0 bg-panel border-t border-border-c px-3 py-3"
+      @onsubmit="Send" @onsubmit:preventDefault="true">
+    <div class="max-w-[920px] mx-auto flex gap-2">
+        <textarea id="qbox" rows="1" @ref="_qbox" @bind="_query" @bind:event="oninput"
+                  @onkeydown="OnKeyDown"
+                  placeholder="Ask about ASC standards, XBRL tags, SEC filings…"
+                  class="flex-1 bg-panel-alt text-text border border-border-strong rounded-lg p-2.5 resize-none min-h-10 font-inherit"></textarea>
+        <button type="submit" disabled="@_busy"
+                class="bg-accent text-accent-fg font-semibold px-5 rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-default">
+            Send
+        </button>
+    </div>
+</form>
+
+@code {
+    // ----- types ---------------------------------------------------------
+    private sealed class Turn
+    {
+        public int Id;
+        public string Role = "you";
+        public string ModelKey = "";
+        public string RawText = "";          // raw streamed text
+        public string RenderedText = "";     // post-humanize, with [#N] linkified
+        public List<SourceDto> AllSources = new();
+        public List<SourceDto> CitedSources = new();
+        public string? StatusLabel;
+        public int ElapsedSeconds;
+        public bool IsRefusal;
+        public bool IsDone;
+    }
+
+    // ----- state ---------------------------------------------------------
+    private readonly List<ModelProfileDto> _models = new();
+    private string? _currentModel;
+    private readonly List<Turn> _turns = new();
+    private readonly List<ChatHistoryMessage> _history = new();
+    private string _query = "";
+    private bool _busy;
+    private int _turnCounter;
+    private ElementReference _qbox;
+    private CancellationTokenSource? _cts;
+    private System.Timers.Timer? _statusTimer;
+
+    private static readonly Regex CitationRe = new(@"\[#(\d+)\]", RegexOptions.Compiled);
+    private static readonly string[] RefusalMarkers =
+    {
+        "not in the provided sources", "not in the provided context",
+        "do not contain", "does not contain",
+        "cannot answer", "can't answer", "unable to answer",
+        "no information", "not found in the context",
+        "not available in the", "out of scope",
+        "question does not appear in the provided sources",
+        "i cannot find",
+    };
+
+    // ----- lifecycle -----------------------------------------------------
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var resp = await ModelsClient.GetModelsAsync();
+            if (resp is not null)
+            {
+                _models.Clear();
+                _models.AddRange(resp.Models);
+                _currentModel = resp.Default;
+            }
+        }
+        catch
+        {
+            _currentModel = "gemma4:e4b";
+        }
+    }
+
+    private string BubbleClasses(Turn t) =>
+        t.Role == "you"
+            ? "inline-block text-left bg-user-bg text-user-fg rounded-xl px-3.5 py-2.5 ml-[20%] whitespace-pre-wrap break-words"
+            : "bg-bot-bg text-text rounded-xl px-3.5 py-2.5 mr-[20%] whitespace-pre-wrap break-words";
+
+    private string RenderText(Turn t)
+    {
+        // Build the displayed HTML: humanize tags + linkify [#N] anchors.
+        var raw = t.IsDone
+            ? XbrlHumanizer.HumanizeTagsInText(t.RawText)
+            : XbrlHumanizer.SafeHumanize(t.RawText);
+        var citedNums = t.AllSources.Select(s => s.N).ToHashSet();
+        var escaped = System.Net.WebUtility.HtmlEncode(raw);
+        var linked = CitationRe.Replace(escaped, m =>
+        {
+            if (!int.TryParse(m.Groups[1].Value, out var n)) return m.Value;
+            if (!citedNums.Contains(n)) return m.Value;
+            return $"<a class=\"text-cite font-semibold underline decoration-dotted hover:decoration-solid\" " +
+                   $"href=\"#src-{t.Id}-{n}\">{m.Value}</a>";
+        });
+        return linked;
+    }
+
+    // ----- actions -------------------------------------------------------
+    private async Task UseSuggestion(string prompt)
+    {
+        _query = prompt;
+        await JS.InvokeVoidAsync("accountingRag.focusElement", "#qbox");
+    }
+
+    private async Task DoLogout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await Send();
+        }
+    }
+
+    private async Task ResetConversation()
+    {
+        _cts?.Cancel();
+        _turns.Clear();
+        _history.Clear();
+        _turnCounter = 0;
+        _query = "";
+        _busy = false;
+        await Task.CompletedTask;
+    }
+
+    private async Task OnModelChanged()
+    {
+        await ResetConversation();
+    }
+
+    private async Task Send()
+    {
+        if (_busy) return;
+        var q = _query.Trim();
+        if (q.Length == 0) return;
+        _query = "";
+        _busy = true;
+
+        var youTurn = new Turn { Id = ++_turnCounter, Role = "you", RawText = q, IsDone = true };
+        _turns.Add(youTurn);
+
+        var bot = new Turn
+        {
+            Id = ++_turnCounter,
+            Role = "bot",
+            ModelKey = _currentModel ?? "",
+            StatusLabel = "contacting retriever…",
+        };
+        _turns.Add(bot);
+        StartStatusTicker(bot);
+        StateHasChanged();
+
+        _cts = new CancellationTokenSource();
+        try
+        {
+            var req = new ChatRequest(q, _currentModel,
+                _history.Count > 0 ? _history.ToArray() : null);
+
+            await foreach (var chunk in ChatClient.StreamAsync(req, _cts.Token))
+            {
+                await HandleChunk(bot, chunk);
+            }
+            FinalizeTurn(bot, q);
+        }
+        catch (OperationCanceledException) { /* user cancelled */ }
+        catch (Exception ex)
+        {
+            bot.RawText = "[error] " + ex.Message;
+            bot.RenderedText = bot.RawText;
+            bot.IsDone = true;
+        }
+        finally
+        {
+            StopStatusTicker();
+            _busy = false;
+            StateHasChanged();
+            await JS.InvokeVoidAsync("accountingRag.focusElement", "#qbox");
+        }
+    }
+
+    private async Task HandleChunk(Turn bot, ChatChunk c)
+    {
+        switch (c.Type)
+        {
+            case ChatChunkType.Sources:
+                bot.AllSources = c.Sources?.ToList() ?? new();
+                bot.StatusLabel = (c.Sources?.Count ?? 0) > 0
+                    ? $"generating answer ({bot.ModelKey})…"
+                    : "checking guardrails…";
+                StateHasChanged();
+                break;
+            case ChatChunkType.Delta:
+                bot.RawText += c.Text ?? "";
+                bot.StatusLabel = null;
+                StateHasChanged();
+                await JS.InvokeVoidAsync("accountingRag.keepBubbleVisible", $"#turn-{bot.Id}");
+                break;
+            case ChatChunkType.Done:
+                bot.IsDone = true;
+                break;
+        }
+    }
+
+    private void FinalizeTurn(Turn bot, string userQuery)
+    {
+        bot.IsDone = true;
+        bot.StatusLabel = null;
+        var raw = bot.RawText ?? "";
+
+        // Cited number set used for filtering sources.
+        var cited = new HashSet<int>();
+        foreach (Match m in CitationRe.Matches(raw))
+            if (int.TryParse(m.Groups[1].Value, out var n)) cited.Add(n);
+
+        var isRefusal = raw.Length > 0
+            && cited.Count == 0
+            && RefusalMarkers.Any(rm => raw.Contains(rm, StringComparison.OrdinalIgnoreCase));
+
+        if (isRefusal)
+        {
+            bot.IsRefusal = true;
+            bot.CitedSources = new();
+        }
+        else
+        {
+            bot.CitedSources = bot.AllSources.Where(s => cited.Contains(s.N)).ToList();
+            // Push to history only when we have a real answer.
+            if (raw.Length > 0)
+            {
+                _history.Add(new ChatHistoryMessage("user", userQuery));
+                _history.Add(new ChatHistoryMessage("assistant", raw));
+            }
+        }
+    }
+
+    // ----- status ticker (1Hz tick to update the elapsed-seconds label) --
+    private void StartStatusTicker(Turn t)
+    {
+        StopStatusTicker();
+        var t0 = DateTime.UtcNow;
+        _statusTimer = new System.Timers.Timer(250);
+        _statusTimer.Elapsed += (_, _) =>
+        {
+            t.ElapsedSeconds = (int)(DateTime.UtcNow - t0).TotalSeconds;
+            InvokeAsync(StateHasChanged);
+        };
+        _statusTimer.AutoReset = true;
+        _statusTimer.Start();
+    }
+
+    private void StopStatusTicker()
+    {
+        _statusTimer?.Stop();
+        _statusTimer?.Dispose();
+        _statusTimer = null;
+    }
+}

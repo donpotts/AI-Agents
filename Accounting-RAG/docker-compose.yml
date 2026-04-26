@@ -1,0 +1,88 @@
+# Accounting-RAG test/staging deployment.
+#
+# Default profile: app + Caddy (TLS reverse proxy, auto Let's Encrypt).
+# - Talks to GitHub Models for inference (no GPU required, free tier).
+# - Mounts pre-built FAISS index from ./index — rebuild locally with
+#   `python src/index_faiss.py` before first deploy.
+#
+# Optional `gpu` profile: adds an Ollama container for local Gemma 4 serving.
+# Requires nvidia-docker runtime + NVIDIA drivers on the host.
+# Enable with:  docker compose --profile gpu up -d
+#
+# Edit .env before bringing this up — at minimum set DOMAIN, EMAIL, RAG_PASS,
+# and either GITHUB_TOKEN (default) or remove the github vars and rely on the
+# Ollama service in the gpu profile.
+
+services:
+
+  app:
+    build: .
+    image: accounting-rag:latest
+    container_name: accounting-rag
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      # LLM provider — github (cloud, free tier) or ollama (local, needs gpu profile)
+      LLM_PROVIDER: ${LLM_PROVIDER:-github}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_MODELS_BASE_URL: ${GITHUB_MODELS_BASE_URL:-https://models.inference.ai.azure.com}
+      GITHUB_MODELS_MODEL: ${GITHUB_MODELS_MODEL:-gpt-4o-mini}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434/v1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b}
+      OLLAMA_FINETUNED_MODEL: ${OLLAMA_FINETUNED_MODEL:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-}
+      # Retrieval + guardrails
+      EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-small-en-v1.5}
+      TOP_K: ${TOP_K:-6}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
+      RAG_MAX_QUERY_CHARS: ${RAG_MAX_QUERY_CHARS:-2000}
+      # HTTP Basic auth — REQUIRED in any internet-exposed deployment.
+      RAG_USER: ${RAG_USER:-cfo}
+      RAG_PASS: ${RAG_PASS:?set RAG_PASS in .env before deploying}
+    volumes:
+      - ./index:/app/index
+      - hf-cache:/root/.cache/huggingface
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: accounting-rag-caddy
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env (e.g. rag.example.com)}
+      EMAIL: ${EMAIL:?set EMAIL in .env (for Let's Encrypt)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # GPU profile — only starts when you run `docker compose --profile gpu up`.
+  # Set LLM_PROVIDER=ollama and OLLAMA_BASE_URL=http://ollama:11434/v1 in .env
+  # to route the app at this service.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    profiles: ["gpu"]
+    expose:
+      - "11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: ["gpu"]
+
+volumes:
+  hf-cache:
+  caddy-data:
+  caddy-config:
+  ollama-data:

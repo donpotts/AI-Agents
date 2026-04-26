@@ -141,3 +141,26 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# .NET build output / third-party binaries (not MIT-eligible)
+bin/
+obj/
+publish/
+*.dll
+*.pdb
+*.exe
+*.wasm
+*.wasm.br
+*.wasm.gz
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local Claude Code agent state
+.claude/
+
+# Third-party HuggingFace dataset (Apache 2.0, by Aansh Shah — not redistributable under MIT)
+Accounting/asc/all_documents.jsonl
+Accounting/asc/README.md

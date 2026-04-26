@@ -1,0 +1,39 @@
+@using AccountingRag.Web.Services
+@inject ThemeService Theme
+
+<div class="inline-flex border border-border-strong rounded-lg overflow-hidden" role="group" aria-label="Theme">
+    @foreach (var (key, label, title) in _options)
+    {
+        var classes = "px-2.5 py-1.5 text-sm leading-none cursor-pointer min-w-8 transition-colors "
+                      + (key == _current
+                          ? "bg-accent-dim text-text"
+                          : "bg-panel-alt text-muted hover:text-text");
+        if (key != _options[0].key) classes += " border-l border-border-strong";
+        <button type="button" title="@title" class="@classes" @onclick="() => Set(key)">
+            @label
+        </button>
+    }
+</div>
+
+@code {
+    private string _current = "system";
+
+    private readonly (string key, string label, string title)[] _options =
+    [
+        ("light",  "☀", "Light theme"),
+        ("dark",   "☾", "Dark theme"),
+        ("system", "⌂", "Match system theme"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _current = await Theme.GetAsync();
+    }
+
+    private async Task Set(string t)
+    {
+        if (t == _current) return;
+        _current = t;
+        await Theme.SetAsync(t);
+    }
+}

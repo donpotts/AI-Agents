@@ -1,0 +1,8 @@
+playwright>=1.47.0
+beautifulsoup4>=4.12.3
+lxml>=5.2.0
+trafilatura>=1.12.0
+tenacity>=9.0.0
+pydantic>=2.8.0
+tqdm>=4.66.0
+python-slugify>=8.0.4

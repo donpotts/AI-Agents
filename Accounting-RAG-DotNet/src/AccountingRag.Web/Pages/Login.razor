@@ -1,0 +1,87 @@
+@page "/login"
+@using AccountingRag.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject CookieAuthStateProvider Auth
+@inject NavigationManager Nav
+
+<PageTitle>Sign in · Accounting-RAG</PageTitle>
+
+<div class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-sm bg-panel border border-border-c rounded-xl p-6">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 rounded-lg flex items-center justify-center"
+                 style="background: var(--accent);">
+                <span class="text-white text-lg font-bold">A</span>
+            </div>
+            <div>
+                <h1 class="text-base font-semibold m-0">Accounting-RAG</h1>
+                <p class="text-xs text-muted m-0">CFO assistant</p>
+            </div>
+        </div>
+
+        <div class="flex border border-border-strong rounded-lg overflow-hidden mb-4 text-sm">
+            <button type="button"
+                    class="@(_mode == "login" ? "bg-accent-dim text-text" : "bg-panel-alt text-muted") flex-1 py-2"
+                    @onclick="SetLoginMode">Sign in</button>
+            <button type="button"
+                    class="@(_mode == "register" ? "bg-accent-dim text-text" : "bg-panel-alt text-muted") flex-1 py-2 border-l border-border-strong"
+                    @onclick="SetRegisterMode">Create account</button>
+        </div>
+
+        <EditForm Model="this" OnValidSubmit="OnSubmit" class="flex flex-col gap-3">
+            <DataAnnotationsValidator />
+            <div>
+                <label class="text-xs text-muted block mb-1">Email</label>
+                <input type="email" @bind="Email" required autocomplete="username"
+                       class="w-full bg-panel-alt text-text border border-border-strong rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label class="text-xs text-muted block mb-1">Password</label>
+                <input type="password" @bind="Password" required
+                       autocomplete="@(_mode == "login" ? "current-password" : "new-password")"
+                       class="w-full bg-panel-alt text-text border border-border-strong rounded-lg px-3 py-2 text-sm" />
+                @if (_mode == "register")
+                {
+                    <p class="text-[11px] text-muted mt-1">
+                        Min 10 chars, one uppercase letter, one digit.
+                    </p>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="text-xs px-3 py-2 rounded-lg" style="background: #7f1d1d22; color: #fca5a5;">
+                    @_error
+                </div>
+            }
+
+            <button type="submit" disabled="@_busy"
+                    class="bg-accent text-accent-fg font-semibold py-2.5 rounded-lg cursor-pointer disabled:opacity-50">
+                @(_busy ? "…" : (_mode == "login" ? "Sign in" : "Create account"))
+            </button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+    private string _mode = "login";
+    private bool _busy;
+    private string? _error;
+
+    private void SetLoginMode() => _mode = "login";
+    private void SetRegisterMode() => _mode = "register";
+
+    private async Task OnSubmit()
+    {
+        _busy = true;
+        _error = null;
+        var (ok, err) = _mode == "login"
+            ? await Auth.LoginAsync(Email, Password)
+            : await Auth.RegisterAsync(Email, Password);
+        _busy = false;
+        if (ok) Nav.NavigateTo("/", forceLoad: false);
+        else _error = err;
+    }
+}

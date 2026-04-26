@@ -1,0 +1,13 @@
+# Embeddings + FAISS
+sentence-transformers>=3.0.1
+faiss-cpu>=1.8.0            # use faiss-gpu if you have CUDA + matching wheels
+numpy>=1.26.0
+tqdm>=4.66.0
+
+# LLM client (OpenAI-compatible — works with GitHub Models and Ollama)
+openai>=1.51.0
+python-dotenv>=1.0.1
+
+# Web API + UI
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0

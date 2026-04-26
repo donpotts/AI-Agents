@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Accounting-RAG · CFO Assistant</title>
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+
+    <!-- Tailwind v4 via JIT browser runtime — zero-build dev. For production
+         swap this for a precompiled wwwroot/app.tailwind.css; see README. -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+    <!-- @theme inline lets us declare design tokens that drive Tailwind utility
+         classes (`bg-bg`, `text-text`, etc.). The :root[data-theme] blocks
+         flip them on theme switch — no per-component conditional logic. -->
+    <style type="text/tailwindcss">
+      @theme {
+        --color-bg: var(--bg);
+        --color-panel: var(--panel);
+        --color-panel-alt: var(--panel-alt);
+        --color-border-c: var(--border);
+        --color-border-strong: var(--border-strong);
+        --color-text: var(--text);
+        --color-muted: var(--muted);
+        --color-accent: var(--accent);
+        --color-accent-fg: var(--accent-fg);
+        --color-accent-dim: var(--accent-dim);
+        --color-user-bg: var(--user);
+        --color-user-fg: var(--user-fg);
+        --color-bot-bg: var(--bot);
+        --color-flash: var(--flash);
+        --color-cite: var(--cite);
+      }
+    </style>
+    <style>
+      :root, :root[data-theme="dark"] {
+        --bg: #0f1115; --panel: #161a22; --panel-alt: #1d222c;
+        --border: #232834; --border-strong: #2a3140;
+        --text: #e6e9ef; --muted: #8b94a7;
+        --accent: #6aa3ff; --accent-fg: #0b1220; --accent-dim: #2a3a58;
+        --user: #2a6dff; --user-fg: #ffffff;
+        --bot: #2a3a52; --flash: #3a5b95; --cite: #b7d1ff;
+      }
+      :root[data-theme="light"] {
+        --bg: #f5f7fb; --panel: #ffffff; --panel-alt: #eef1f7;
+        --border: #d8dde7; --border-strong: #b8c1d3;
+        --text: #1a1d24; --muted: #5b6478;
+        --accent: #2563eb; --accent-fg: #ffffff; --accent-dim: #d6e2ff;
+        --user: #2563eb; --user-fg: #ffffff;
+        --bot: #e7ecf6; --flash: #c8d6f3; --cite: #1d4ed8;
+      }
+      @media (prefers-color-scheme: light) {
+        :root[data-theme="system"] {
+          --bg: #f5f7fb; --panel: #ffffff; --panel-alt: #eef1f7;
+          --border: #d8dde7; --border-strong: #b8c1d3;
+          --text: #1a1d24; --muted: #5b6478;
+          --accent: #2563eb; --accent-fg: #ffffff; --accent-dim: #d6e2ff;
+          --user: #2563eb; --user-fg: #ffffff;
+          --bot: #e7ecf6; --flash: #c8d6f3; --cite: #1d4ed8;
+        }
+      }
+      html, body { background: var(--bg); color: var(--text); margin: 0; }
+      body { font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+      .loading { display: flex; align-items: center; justify-content: center;
+        height: 100vh; color: var(--muted); }
+      .dot-pulse { display: inline-block; width: 6px; height: 6px;
+        border-radius: 50%; background: var(--accent); margin: 0 2px;
+        animation: dotpulse 1.2s infinite ease-in-out; }
+      .dot-pulse:nth-child(2) { animation-delay: 0.15s; }
+      .dot-pulse:nth-child(3) { animation-delay: 0.3s; }
+      @keyframes dotpulse {
+        0%,60%,100% { opacity: .4; transform: translateY(0); }
+        30% { opacity: 1; transform: translateY(-3px); }
+      }
+      #blazor-error-ui {
+        position: fixed; bottom: 0; left: 0; right: 0;
+        background: #fee2e2; color: #7f1d1d; padding: 8px 12px;
+        display: none; z-index: 1000;
+      }
+    </style>
+
+    <!-- Apply saved theme BEFORE Blazor mounts to avoid a wrong-color flash. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('accountingRagTheme') || 'system';
+          document.documentElement.setAttribute('data-theme', saved);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'system');
+        }
+      })();
+    </script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="loading">Loading…</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+
+    <!-- JS interop helpers — localStorage, scroll, focus -->
+    <script>
+      window.accountingRag = {
+        getTheme: function () {
+          try { return localStorage.getItem('accountingRagTheme') || 'system'; }
+          catch { return 'system'; }
+        },
+        setTheme: function (t) {
+          try { localStorage.setItem('accountingRagTheme', t); } catch { }
+          document.documentElement.setAttribute('data-theme', t);
+        },
+        scrollIntoView: function (selector, block) {
+          var el = document.querySelector(selector);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: block || 'center' });
+        },
+        focusElement: function (selector) {
+          var el = document.querySelector(selector);
+          if (el && typeof el.focus === 'function') el.focus();
+        },
+        keepBubbleVisible: function (selector) {
+          var el = document.querySelector(selector); if (!el) return;
+          var formH = (document.querySelector('#chatform') || {}).offsetHeight || 80;
+          var desired = window.innerHeight - formH - 24;
+          var rect = el.getBoundingClientRect();
+          if (rect.bottom > desired) {
+            window.scrollBy({ top: rect.bottom - desired, behavior: 'auto' });
+          }
+        },
+        scrollToTop: function () { window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      };
+    </script>
+</body>
+
+</html>

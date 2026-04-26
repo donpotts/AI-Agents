@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Built index (big — regenerate from asc/all_documents.jsonl)
+index/
+
+# Eval reports are derived, keep the question set (eval/questions.jsonl)
+eval/reports/

@@ -1,0 +1,25 @@
+# --- Corpus build + scrape -------------------------------------------------
+playwright>=1.47.0
+beautifulsoup4>=4.12.3
+lxml>=5.2.0
+trafilatura>=1.12.0
+tenacity>=9.0.0
+pydantic>=2.8.0
+tqdm>=4.66.0
+python-slugify>=8.0.4
+
+# --- Unsloth fine-tune (local, CUDA) --------------------------------------
+# Install these in a SECOND venv or as extras; they pull in torch+cuda and
+# are heavy. On Windows install torch first per https://pytorch.org/get-started/
+# then:  pip install "unsloth[windows] @ git+https://github.com/unslothai/unsloth.git"
+#
+# unsloth>=2025.1.1
+# unsloth_zoo
+# transformers>=4.46.0
+# datasets>=3.0.0
+# trl>=0.12.0
+# accelerate>=1.0.0
+# bitsandbytes>=0.44.0
+# peft>=0.13.0
+# sentencepiece
+# protobuf
