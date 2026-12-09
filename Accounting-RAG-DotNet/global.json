@@ -1,6 +1,1 @@
-{
-  "sdk": {
-    "rollForward": "latestFeature",
-    "version": "10.0.202"
-  }
-}
+{"sdk":{"version":"10.0.402","rollForward":"latestPatch","allowPrerelease":false}}

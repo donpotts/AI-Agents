@@ -17,7 +17,6 @@ from typing import Iterable, List, Optional
 import faiss
 import numpy as np
 from openai import OpenAI
-from sentence_transformers import SentenceTransformer
 
 from config import (
     EMBED_MODEL,
@@ -119,6 +118,7 @@ class Retriever:
         with Path(META_PATH).open("r", encoding="utf-8") as f:
             for line in f:
                 self.meta.append(json.loads(line))
+        from sentence_transformers import SentenceTransformer
         self.model = SentenceTransformer(EMBED_MODEL)
 
     def search(self, query: str, k: int) -> List[Hit]:

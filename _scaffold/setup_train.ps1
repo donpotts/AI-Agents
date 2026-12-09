@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File _scaffold\setup_train.ps1
 
 $ErrorActionPreference = "Stop"
-$root = "g:\AI-Agents"
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $venv = "$root\_train\.venv"
 
 if (-not (Test-Path "$root\_train")) { New-Item -ItemType Directory -Path "$root\_train" | Out-Null }

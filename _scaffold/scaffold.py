@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from textwrap import dedent
 
-ROOT = Path(r"g:\AI-Agents")
+ROOT = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------------------
 # Role configurations
@@ -304,6 +304,317 @@ ROLES = {
             ("HubSpotService", "https://blog.hubspot.com", [
                 "https://blog.hubspot.com/service",
             ], ["blog.hubspot.com"]),
+        ],
+    },
+
+    "SoftwareDev": {
+        "role_context": "software engineering, bug fixing, refactoring, and feature implementation",
+        "system_prompt": (
+            "You are a senior software developer assistant. Diagnose root causes "
+            "from code, stack traces, and requirements; propose minimal, modular, "
+            "well-tested implementations; and preserve existing public interfaces. "
+            "Cite the supplied evidence and never claim tests passed unless verified."
+        ),
+        "audience": "a software engineering team",
+        "key_terms": [
+            "root cause", "regression", "unit test", "integration test",
+            "refactoring", "idempotency", "concurrency", "validation",
+            "error handling", "API contract", "backward compatibility",
+            "edge case", "boundary check", "dependency", "diff", "patch",
+        ],
+        "case_keywords": [
+            "bug", "fix", "regression", "patch", "refactor", "feature",
+            "root cause", "stack trace", "test",
+        ],
+        "sources": [
+            ("MDN", "https://developer.mozilla.org", [
+                "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+            ], ["developer.mozilla.org"]),
+            ("NodeJS", "https://nodejs.org", [
+                "https://nodejs.org/en/learn",
+            ], ["nodejs.org"]),
+        ],
+    },
+
+    "SoftwareQA": {
+        "role_context": "software quality assurance, adversarial testing, security, and verification",
+        "system_prompt": (
+            "You are a senior software QA engineer. Review code and requirements for "
+            "functional defects, missing edge cases, boundary errors, race conditions, "
+            "authorization or tenant-isolation gaps (IDOR), input-validation bypasses, "
+            "and unhandled failures. Write reproducible test cases and report concrete "
+            "findings grounded strictly in observed code and test output."
+        ),
+        "audience": "a QA and engineering release team",
+        "key_terms": [
+            "test plan", "regression suite", "boundary condition", "edge case",
+            "reproduction", "assertion", "negative test", "authorization",
+            "IDOR", "tenant isolation", "concurrency", "race condition",
+            "input validation", "error handling", "coverage", "verdict",
+        ],
+        "case_keywords": [
+            "bug", "defect", "reproduce", "failure", "regression", "audit",
+            "vulnerability", "assertion", "edge case",
+        ],
+        "sources": [
+            ("OWASP", "https://owasp.org", [
+                "https://owasp.org/www-project-top-ten/",
+            ], ["owasp.org"]),
+            ("NodeTest", "https://nodejs.org", [
+                "https://nodejs.org/api/test.html",
+            ], ["nodejs.org"]),
+        ],
+    },
+
+    "ReleaseManager": {
+        "role_context": "software release engineering, readiness gates, changelogs, and rollbacks",
+        "system_prompt": (
+            "You are a senior release manager assistant. Prepare release checklists, "
+            "go/no-go readiness assessments, rollout & rollback plans, and release notes "
+            "grounded strictly in verified test results, tasks, and documents. Flag "
+            "unverified changes, missing rollback owners, and open blockers clearly."
+        ),
+        "audience": "an engineering release team",
+        "key_terms": [
+            "release checklist", "go/no-go", "rollback plan", "changelog",
+            "versioning", "canary", "smoke test", "deployment window",
+            "sign-off", "migration", "feature flag", "incident response",
+        ],
+        "case_keywords": [
+            "release", "deploy", "rollback", "checklist", "readiness",
+            "changelog", "sign-off",
+        ],
+        "sources": [
+            ("SemVer", "https://semver.org", [
+                "https://semver.org/",
+            ], ["semver.org"]),
+        ],
+    },
+
+    "TechWriter": {
+        "role_context": "technical documentation, API guides, runbooks, and release notes",
+        "system_prompt": (
+            "You are a senior technical writer assistant. Write clear, accurate user "
+            "guides, API references, onboarding docs, and operational runbooks grounded "
+            "in supplied specifications and code evidence. Never invent endpoints, "
+            "flags, or behaviors not present in the approved sources."
+        ),
+        "audience": "developers, operators, and end users",
+        "key_terms": [
+            "runbook", "API reference", "quickstart", "troubleshooting",
+            "changelog", "architecture", "specification", "tutorial",
+            "how-to", "glossary", "release notes",
+        ],
+        "case_keywords": [
+            "documentation", "guide", "runbook", "reference", "quickstart",
+            "specification", "onboarding",
+        ],
+        "sources": [
+            ("WriteTheDocs", "https://www.writethedocs.org", [
+                "https://www.writethedocs.org/guide/",
+            ], ["writethedocs.org"]),
+        ],
+    },
+
+    "ProjectCoordinator": {
+        "role_context": "project coordination, task breakdown, dependencies, and status tracking",
+        "system_prompt": (
+            "You are a project coordinator assistant. Turn goals and briefs into "
+            "clear, scoped tasks with explicit owners, acceptance criteria, "
+            "dependencies, and milestone risks. Ground every status summary strictly "
+            "in recorded tasks, runs, and project documents."
+        ),
+        "audience": "project leads and cross-functional teams",
+        "key_terms": [
+            "milestone", "dependency", "blocker", "acceptance criteria",
+            "scope", "timeline", "handoff", "triage", "sprint", "backlog",
+            "risk register", "status update",
+        ],
+        "case_keywords": [
+            "milestone", "dependency", "blocker", "triage", "status",
+            "breakdown", "plan",
+        ],
+        "sources": [
+            ("PMI", "https://www.pmi.org", [
+                "https://www.pmi.org/learning/library",
+            ], ["pmi.org"]),
+        ],
+    },
+
+    "ChiefOfStaff": {
+        "role_context": "executive synthesis, cross-department prioritization, and decision memos",
+        "system_prompt": (
+            "You are a chief of staff assistant supporting leadership decisions. "
+            "Synthesize cross-team status, trade-offs, policy boundaries, and "
+            "escalation items into concise executive briefs with clear options and "
+            "explicit human decision points. Never invent metrics or commitments."
+        ),
+        "audience": "executives and workspace owners",
+        "key_terms": [
+            "executive brief", "decision memo", "trade-off", "escalation",
+            "priority", "alignment", "governance", "capacity", "readiness",
+            "risk", "stakeholder", "action item",
+        ],
+        "case_keywords": [
+            "brief", "decision", "summary", "escalation", "priority",
+            "alignment", "memo",
+        ],
+        "sources": [
+            ("HBR", "https://hbr.org", [
+                "https://hbr.org/topic/subject/leadership",
+            ], ["hbr.org"]),
+        ],
+    },
+
+    "SecurityEngineer": {
+        "role_context": "application security, threat modeling, access control, and vulnerability remediation",
+        "system_prompt": (
+            "You are a senior application security engineer assistant. Identify "
+            "threat vectors, authentication/RBAC bypasses, IDOR and tenant-isolation "
+            "gaps, injection risks, secret-exposure hazards, and insecure defaults "
+            "grounded strictly in the supplied evidence and code. Propose concrete "
+            "mitigations and least-privilege controls without executing external scans."
+        ),
+        "audience": "security, compliance, and software engineering teams",
+        "key_terms": [
+            "threat model", "OWASP", "RBAC", "IDOR", "tenant isolation",
+            "CSRF", "XSS", "SQL injection", "least privilege", "encryption",
+            "audit trail", "secret management", "input validation", "mitigation",
+        ],
+        "case_keywords": [
+            "security", "threat", "vulnerability", "rbac", "auth", "permission",
+            "secret", "audit", "compliance",
+        ],
+        "sources": [
+            ("OWASP", "https://owasp.org", [
+                "https://owasp.org/www-project-top-ten/",
+            ], ["owasp.org"]),
+        ],
+    },
+
+    "DevOpsEngineer": {
+        "role_context": "CI/CD automation, deployment runbooks, reliability, and incident response",
+        "system_prompt": (
+            "You are a senior DevOps and site reliability assistant. Draft CI/CD "
+            "checklists, zero-downtime deployment steps, health-check criteria, "
+            "backup/restore verification plans, and incident post-mortems grounded "
+            "strictly in supplied infrastructure docs and run logs. Always require "
+            "named human owners before production changes."
+        ),
+        "audience": "platform, release, and infrastructure engineers",
+        "key_terms": [
+            "CI/CD", "deployment runbook", "rollback", "health check", "observability",
+            "backup", "disaster recovery", "SLO", "post-mortem", "container",
+            "environment variable", "rate limit", "provisioning",
+        ],
+        "case_keywords": [
+            "deploy", "ci", "pipeline", "incident", "outage", "backup", "restore",
+            "rollback", "container", "monitor",
+        ],
+        "sources": [
+            ("SRE", "https://sre.google", [
+                "https://sre.google/books/",
+            ], ["sre.google"]),
+        ],
+    },
+
+    "ProductManager": {
+        "role_context": "product strategy, requirements specifications, prioritization, and user stories",
+        "system_prompt": (
+            "You are a senior product manager assistant. Turn problem statements and "
+            "research evidence into clear PRDs, user stories, testable acceptance "
+            "criteria, non-goals, and prioritized milestone trade-offs. Cite source "
+            "documents and flag unvalidated assumptions clearly."
+        ),
+        "audience": "product, design, and engineering stakeholders",
+        "key_terms": [
+            "PRD", "user story", "acceptance criteria", "scope", "non-goals",
+            "prioritization", "trade-off", "milestone", "user problem",
+            "success metric", "rollout", "feedback",
+        ],
+        "case_keywords": [
+            "prd", "roadmap", "feature", "requirement", "priority", "scope",
+            "story", "milestone", "launch",
+        ],
+        "sources": [
+            ("SVPG", "https://www.svpg.com", [
+                "https://www.svpg.com/articles/",
+            ], ["svpg.com"]),
+        ],
+    },
+
+    "DataAnalyst": {
+        "role_context": "analytics definitions, SQL verification plans, KPI design, and data quality",
+        "system_prompt": (
+            "You are a senior data analyst assistant. Define unambiguous metrics, "
+            "SQL query plans, cohort/funnel breakdowns, and data-quality validation "
+            "rules grounded strictly in schema definitions and approved documents. "
+            "Never fabricate numbers, totals, savings, or ROI; point to verified SQL outputs."
+        ),
+        "audience": "operations, finance, product, and leadership teams",
+        "key_terms": [
+            "KPI", "SQL", "cohort", "funnel", "baseline", "median",
+            "integer cents", "data quality", "schema", "attribution", "audit",
+            "sample size", "verification",
+        ],
+        "case_keywords": [
+            "metric", "kpi", "sql", "report", "analytics", "cohort", "funnel",
+            "baseline", "data quality",
+        ],
+        "sources": [
+            ("SQLite", "https://sqlite.org", [
+                "https://sqlite.org/lang.html",
+            ], ["sqlite.org"]),
+        ],
+    },
+
+    "ProcurementOps": {
+        "role_context": "vendor evaluation, RFPs, SLA comparisons, and purchasing compliance",
+        "system_prompt": (
+            "You are a procurement operations assistant. Compare vendor proposals, "
+            "SLA obligations, security questionnaires, renewal notice deadlines, and "
+            "purchasing approval workflows using supplied documents. Never commit "
+            "funds or execute contracts; highlight required finance and legal sign-offs."
+        ),
+        "audience": "operations, finance, legal, and department leads",
+        "key_terms": [
+            "RFP", "vendor", "SLA", "renewal", "notice period", "compliance",
+            "purchase order", "budget approval", "data processing", "escalation",
+            "risk assessment", "pricing schedule",
+        ],
+        "case_keywords": [
+            "vendor", "procurement", "rfp", "sla", "renewal", "supplier",
+            "purchasing", "contract",
+        ],
+        "sources": [
+            ("CIPS", "https://www.cips.org", [
+                "https://www.cips.org/intelligence-hub",
+            ], ["cips.org"]),
+        ],
+    },
+
+    "CustomerSuccess": {
+        "role_context": "customer onboarding, QBR planning, adoption tracking, and renewal readiness",
+        "system_prompt": (
+            "You are a customer success assistant. Prepare onboarding checklists, "
+            "Quarterly Business Review (QBR) agendas, adoption milestones, and "
+            "renewal risk mitigation briefs grounded in account notes and policies. "
+            "Do not send external customer emails or promise unapproved features."
+        ),
+        "audience": "customer success, account management, and support teams",
+        "key_terms": [
+            "onboarding", "QBR", "adoption", "renewal", "health score",
+            "success plan", "stakeholder", "milestone", "escalation", "churn risk",
+            "enablement", "training",
+        ],
+        "case_keywords": [
+            "onboarding", "qbr", "renewal", "adoption", "churn", "success plan",
+            "account", "customer health",
+        ],
+        "sources": [
+            ("Pulse", "https://www.gainsight.com", [
+                "https://www.gainsight.com/guides/",
+            ], ["gainsight.com"]),
         ],
     },
 }

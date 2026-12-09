@@ -1,8 +1,9 @@
 $ErrorActionPreference = "Continue"
-$py = "g:\AI-Agents\Accounting\.venv\Scripts\python.exe"
-$roles = @("CMS", "CustomerSupport", "Legal", "Marketing", "Sales", "UI-UX-Designer")
-$root = "g:\AI-Agents"
 
+$roles = @("CMS", "CustomerSupport", "Legal", "Marketing", "Sales", "UI-UX-Designer")
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+$py = Join-Path $root "Accounting\.venv\Scripts\python.exe"
 foreach ($role in $roles) {
     Write-Host ""
     Write-Host "===== [$role] SCRAPE =====" -ForegroundColor Cyan

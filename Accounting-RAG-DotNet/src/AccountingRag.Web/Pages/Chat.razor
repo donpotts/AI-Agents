@@ -274,7 +274,7 @@
         catch (OperationCanceledException) { /* user cancelled */ }
         catch (Exception ex)
         {
-            bot.RawText = "[error] " + ex.Message;
+            bot.RawText = "[error] " + FriendlyError.Of(ex);
             bot.RenderedText = bot.RawText;
             bot.IsDone = true;
         }
